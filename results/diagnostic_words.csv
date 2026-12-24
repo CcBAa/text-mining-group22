@@ -1,0 +1,16 @@
+marking,word,reviews,positive_share
+before,recommend,1595,0.6063
+before,worth,2090,0.5421
+before,funny,3141,0.4785
+before,good,9640,0.4957
+before,bad,5904,0.2537
+after,recommend,1234,0.7318
+after,worth,1618,0.6588
+after,funny,2642,0.5303
+after,good,8578,0.5194
+after,bad,4889,0.2236
+after,NOT_recommend,386,0.1736
+after,NOT_worth,520,0.1635
+after,NOT_funny,772,0.2111
+after,NOT_good,2068,0.3419
+after,NOT_bad,1662,0.2996
