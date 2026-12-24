@@ -144,10 +144,13 @@ def count_matrix(documents, ngram):
     return count_vectorizer(ngram).fit_transform(" ".join(d) for d in documents)
 
 
+def document_frequency(counts):
+    return np.bincount(counts.indices, minlength=counts.shape[1])
+
+
 def tfidf(train_counts, test_counts):
     """字典門檻與 IDF 只由 train_counts 決定。"""
-    document_frequency = np.bincount(train_counts.indices, minlength=train_counts.shape[1])
-    columns = np.flatnonzero(document_frequency >= MIN_DF)
+    columns = np.flatnonzero(document_frequency(train_counts) >= MIN_DF)
     transformer = TfidfTransformer()
     return transformer.fit_transform(train_counts[:, columns]), transformer.transform(test_counts[:, columns])
 
@@ -158,21 +161,21 @@ def make_splits(y, groups=None, folds=10, seed=SEED):
     return list(StratifiedGroupKFold(folds, shuffle=True, random_state=seed).split(y, y, groups))
 
 
-def cross_validate(counts, y, splits):
+def cross_validate(counts, y, splits, weigh=tfidf):
     """回傳每個分類器在各超參數下的平均驗證準確率。"""
     scores = {name: np.zeros(len(grid)) for name, (_, grid) in MODELS.items()}
     for train, valid in splits:
-        a, b = tfidf(counts[train], counts[valid])
+        a, b = weigh(counts[train], counts[valid])
         for name, (make, grid) in MODELS.items():
             for i, value in enumerate(grid):
                 scores[name][i] += np.mean(make(value).fit(a, y[train]).predict(b) == y[valid]) / len(splits)
     return scores
 
 
-def tune_and_predict(train_counts, y, test_counts, splits):
+def tune_and_predict(train_counts, y, test_counts, splits, weigh=tfidf):
     """用交叉驗證選超參數，整份訓練資料重訓後預測測試資料。"""
-    scores = cross_validate(train_counts, y, splits)
-    a, b = tfidf(train_counts, test_counts)
+    scores = cross_validate(train_counts, y, splits, weigh)
+    a, b = weigh(train_counts, test_counts)
     result = {}
     for name, (make, grid) in MODELS.items():
         best = int(scores[name].argmax())
@@ -217,7 +220,8 @@ def compare(correct, pairs):
             rows.append({"A": a, "B": b, "model": model, "diff_pp": round((only_b - only_a) / size * 100, 3),
                          "only_A_correct": only_a, "only_B_correct": only_b, "p": p})
     for row, adjusted in zip(rows, holm([r["p"] for r in rows]), strict=True):
-        row["p_holm"] = adjusted
+        # 只留 6 位有效數字，不同版本的 SciPy 才會存出相同的檔案
+        row["p"], row["p_holm"] = float(f"{row['p']:.6g}"), float(f"{adjusted:.6g}")
     return rows
 
 

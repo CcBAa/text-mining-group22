@@ -38,11 +38,29 @@
 
 ![消融結果](figures/ablation.png)
 
-### 3. 換資料，結論還成立嗎
+### 3. TF-IDF 已經壓低停用詞，還需要刪嗎
+
+只用單字。「佔向量」是停用詞佔每則影評向量的平方和，取平均；準確率是不刪 → 刪停用詞，`*` 表示差異顯著。
+
+| 權重公式 | 停用詞佔向量 | NB | SVM |
+|---|---|---|---|
+| 只算詞頻 | 74.3% | 83.96 → 84.92* | 88.59 → 88.43 |
+| 課堂的 log(N/df) | 5.2% | 83.27 → 84.30* | 89.03 → 88.85 |
+| scikit-learn 預設 | 19.5% | 83.19 → 84.37* | 88.70 → 88.70 |
+
+停用詞的權重被壓低後，SVM 刪不刪都沒差，Naive Bayes 還是刪掉比較好。線性模型的判斷是每個字投票的總和：在 Naive Bayes 裡，停用詞的票把 320 則翻對、565 則翻錯；在 SVM 裡是 798 則翻對、552 則翻錯。
+
+### 4. 換資料，結論還成立嗎
 
 - **短評**（Rotten Tomatoes，10,662 句，單字）：刪停用詞讓 NB −0.88、SVM −1.44。
 - **中文**（PTT 電影版，870 篇，抽樣 10 次平均，單字）：刪停用詞讓 SVM −2.10，加標記補回 +1.26。
 - **資料量**（IMDb 1,000 到 25,000 則）：SVM＋bigram 刪停用詞的影響從 +0.10 變成 −0.99。
+
+## 小工具
+
+`python demo.py` 會在自己的電腦開一個網頁。貼上英文影評，就能比較兩種清理方式留下哪些字、兩個分類器怎麼判斷。
+
+![小工具畫面](figures/demo.png)
 
 ## 做法重點
 
@@ -58,9 +76,11 @@
 | `src/pipeline.py` | 共用流程：前處理、TF-IDF、選超參數、統計檢定 |
 | `src/imdb.py`、`imdb_tests.py` | IMDb 所有設定的準確率、檢定、消融 |
 | `src/scope.py` | 否定標記該標幾個字 |
+| `src/stopword_role.py` | 權重公式和停用詞的關係 |
 | `src/diagnostics.py` | 補充診斷與錯誤分析 |
 | `src/short.py`、`curve.py` | 短評、資料量 |
 | `src/chinese_data.py`、`chinese.py` | PTT 中文實驗 |
+| `src/demo.py`、`demo.html` | 小工具 |
 | `src/test_*.py` | 自動測試 |
 | `results/` | 所有結果；`imdb_accuracy.csv` 是總表 |
 
@@ -79,10 +99,12 @@ python imdb_tests.py
 python scope.py
 python diagnostics.py
 python curve.py
+python stopword_role.py
 python figures.py
+python demo.py         # 小工具，打開 http://localhost:8000
 ```
 
-`python imdb.py not5-bi` 可以只跑一個設定。用 2 個核心全部跑完大約 50 分鐘；記憶體夠的話，可以用環境變數 `WORKERS` 調高同時執行的數量。
+`python imdb.py not5-bi` 可以只跑一個設定。用 2 個核心全部跑完大約 55 分鐘；記憶體夠的話，可以用環境變數 `WORKERS` 調高同時執行的數量。
 
 短評和中文的資料不放在這個 repo，要自己下載到 `data/`：
 

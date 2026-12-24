@@ -1,0 +1,7 @@
+formula,stopword_share_of_vector,model,acc_kept,acc_removed,diff_pp,only_A_correct,only_B_correct,p,p_holm
+term_frequency,0.7427,NB,0.8396,0.84924,0.964,442,683,6.84622e-13,2.73849e-12
+term_frequency,0.7427,SVM,0.88592,0.88428,-0.164,588,547,0.235094,0.470187
+course_formula,0.0519,NB,0.83268,0.84296,1.028,264,521,2.96329e-20,1.77797e-19
+course_formula,0.0519,SVM,0.89028,0.88848,-0.18,421,376,0.119045,0.357136
+scikit_learn,0.1951,NB,0.83192,0.84372,1.18,477,772,6.40413e-17,3.20206e-16
+scikit_learn,0.1951,SVM,0.887,0.88704,0.004,545,546,1.0,1.0

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>影評清理比較</title>
+<style>
+  :root { --paper: #F3EFE6; --ink: #1D2B30; --teal: #1F4650; --rust: #B4532A; --card: #E6E0D2; --faded: #756E5E; --mark: #FDE3D3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 20px/1.5 "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; }
+  main { max-width: 1230px; margin: 0 auto; padding: 24px 20px; }
+  h1 { margin: 0 0 12px; font-size: 28px; }
+  form { display: flex; gap: 12px; }
+  input { flex: 1; min-width: 0; padding: 10px 16px; border: 2px solid var(--teal); border-radius: 6px; background: #fff; color: inherit; font: inherit; font-size: 24px; }
+  button { border: 0; border-radius: 6px; padding: 10px 22px; background: var(--teal); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--rust); outline-offset: 2px; }
+  #examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
+  #examples button { padding: 4px 12px; background: var(--card); color: var(--ink); font-size: 16px; font-weight: 400; }
+  #answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 20px; }
+  section { padding: 16px 22px 18px; border-top: 4px solid var(--teal); background: var(--card); }
+  h2 { margin: 0; font-size: 26px; }
+  .detail, .label { color: var(--faded); font-size: 18px; }
+  .label { margin: 10px 0 2px; }
+  .tokens { min-height: 72px; font-size: 24px; }
+  .tokens span { display: inline-block; margin-right: 10px; }
+  .removed { color: #8F8873; text-decoration: line-through; }
+  .marked { padding: 0 6px; border-radius: 4px; background: var(--mark); color: var(--rust); font-weight: 700; }
+  .verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .verdicts div { padding: 8px 14px; border-radius: 6px; background: var(--paper); }
+  .verdicts strong { display: block; font-size: 34px; line-height: 1.3; }
+  .positive { color: var(--teal); }
+  .negative { color: var(--rust); }
+  .votes { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>影評清理比較</h1>
+  <form>
+    <input id="review" aria-label="英文影評" autocomplete="off" maxlength="5000" value="This film is not worth your time.">
+    <button>判斷</button>
+  </form>
+  <div id="examples"></div>
+  <div id="answers" aria-live="polite"></div>
+</main>
+<script>
+const EXAMPLES = ["This film is not worth your time.", "The movie is not good.", "I was not disappointed. A great film.",
+  "I expected a great movie. It was not great."];
+const review = document.getElementById("review");
+const answers = document.getElementById("answers");
+
+function add(parent, tag, text = "", className = "") {
+  const element = parent.appendChild(document.createElement(tag));
+  element.textContent = text;
+  element.className = className;
+  return element;
+}
+
+const TONE = { "正評": "positive", "負評": "negative" };
+
+function show(answer) {
+  const card = add(answers, "section");
+  add(card, "h2", answer.title);
+  add(card, "div", answer.detail, "detail");
+  add(card, "div", "模型看到的文字", "label");
+  const tokens = add(card, "div", "", "tokens");
+  for (const { text, kept } of answer.tokens)
+    add(tokens, "span", text, !kept ? "removed" : text.startsWith("NOT_") ? "marked" : "");
+  const verdicts = add(card, "div", "", "verdicts");
+  for (const [model, label] of [["NB", "Naive Bayes"], ["SVM", "SVM"]]) {
+    const box = add(verdicts, "div", label);
+    add(box, "strong", answer.verdicts[model], TONE[answer.verdicts[model]]);
+  }
+  if (!answer.votes.length) return;
+  add(card, "div", "對 SVM 影響最大的字（正數偏正評，負數偏負評）", "label");
+  const votes = add(card, "div", "", "votes");
+  for (const { word, value } of answer.votes)
+    add(votes, "span", `${word} ${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(2)}`, value > 0 ? "positive" : "negative");
+}
+
+async function classify() {
+  const response = await fetch("/classify", { method: "POST", body: review.value });
+  const results = await response.json();
+  answers.replaceChildren();
+  results.forEach(show);
+}
+
+document.querySelector("form").addEventListener("submit", event => { event.preventDefault(); classify(); });
+for (const example of EXAMPLES)
+  add(document.getElementById("examples"), "button", example).addEventListener("click", () => { review.value = example; classify(); });
+classify();
+</script>
+</body>
+</html>
