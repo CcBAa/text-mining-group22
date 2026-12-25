@@ -1,0 +1,11 @@
+A,B,ngram,model,A_acc,B_acc,diff_pp,draws_B_higher,draws_B_lower
+baseline,stop,1,NB,72.83,72.57,-0.25,4,6
+stop,stop_keep_negation,1,NB,72.57,72.63,0.06,6,3
+stop,not_stop,1,NB,72.57,73.45,0.87,9,0
+stop,not5_stop,1,NB,72.57,73.59,1.02,8,1
+baseline,not5,1,NB,72.83,74.16,1.33,9,1
+baseline,stop,1,SVM,80.27,76.46,-3.8,0,10
+stop,stop_keep_negation,1,SVM,76.46,77.49,1.02,9,0
+stop,not_stop,1,SVM,76.46,77.47,1.01,9,0
+stop,not5_stop,1,SVM,76.46,77.9,1.43,9,1
+baseline,not5,1,SVM,80.27,80.9,0.64,7,2

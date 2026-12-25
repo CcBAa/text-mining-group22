@@ -1,0 +1,13 @@
+choices,fixed,model,interaction_pp,ci95_pp,p,p_holm
+marking x removal,bigrams=0,NB,0.364,0.289,0.0134901,0.060247
+marking x removal,bigrams=0,SVM,-0.268,0.273,0.0541764,0.108353
+marking x removal,bigrams=1,NB,0.348,0.272,0.0120494,0.060247
+marking x removal,bigrams=1,SVM,0.388,0.268,0.00451327,0.0270796
+marking x bigrams,removal=0,NB,-0.524,0.288,0.000364018,0.00254813
+marking x bigrams,removal=0,SVM,-0.676,0.275,1.47188e-06,1.32469e-05
+marking x bigrams,removal=1,NB,-0.54,0.286,0.000216854,0.00173483
+marking x bigrams,removal=1,SVM,-0.02,0.221,0.859075,0.859075
+removal x bigrams,marking=0,NB,-1.58,0.387,1.22716e-15,1.34987e-14
+removal x bigrams,marking=0,SVM,-0.996,0.315,5.90348e-10,5.90348e-09
+removal x bigrams,marking=1,NB,-1.596,0.349,3.36033e-19,4.03239e-18
+removal x bigrams,marking=1,SVM,-0.34,0.307,0.0300306,0.0900919

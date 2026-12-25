@@ -37,7 +37,7 @@ def test_course_formula_gives_zero_weight_to_words_in_every_document():
 
 def test_stopword_columns_line_up_with_the_vocabulary():
     documents = [["the", "good", "rare"], ["the", "good"], ["the", "bad"], ["the", "bad"]]
-    _, _, is_stopword = vectorize(documents, documents)
+    _, _, is_stopword = vectorize(documents, documents, "baseline-uni")
     assert is_stopword.tolist() == [False, False, True]
 
 
@@ -57,9 +57,15 @@ def test_votes_match_blanking_the_stopword_columns():
     train_documents = [["the", "good"], ["not", "good"], ["the", "fun"], ["not", "bad"], ["bad"]] * 2
     test_documents = [["not", "good"], ["the", "good"], ["not", "fun"], ["the", "bad"], ["good"]]
     y_train, y_test = np.array([1, 0, 1, 0, 0] * 2), np.array([0, 1, 1, 1, 1])
-    train_counts, test_counts, is_stopword = vectorize(train_documents, test_documents)
+    train_counts, test_counts, is_stopword = vectorize(train_documents, test_documents, "baseline-uni")
     x, x_test = tfidf(train_counts, test_counts)
-    blanked = x_test.toarray() * ~is_stopword
+    blanked, blanked_train = x_test.toarray() * ~is_stopword, x.toarray() * ~is_stopword
+
+    def score(model, data):
+        if hasattr(model, "decision_function"):
+            return model.decision_function(data)
+        return np.diff(model.predict_joint_log_proba(data))[:, 0]
+
     rows = count_votes(train_documents, test_documents, y_train, y_test, [(np.arange(5), np.arange(5, 10))])
     for row in rows:
         model = MODELS[row["model"]][0](row["param"]).fit(x, y_train)
@@ -68,6 +74,9 @@ def test_votes_match_blanking_the_stopword_columns():
         assert row["acc_without_stopword_votes"] == right_blanked.mean()
         assert row["turned_right"] == np.sum(right & ~right_blanked)
         assert row["turned_wrong"] == np.sum(~right & right_blanked)
+        average = (score(model, x) - score(model, blanked_train)).mean()
+        assert row["average_vote"] == round(average, 3)
+        assert row["acc_with_average_vote"] == np.mean((score(model, blanked) + average > 0) == y_test)
     assert sum(r["turned_right"] for r in rows) and sum(r["turned_wrong"] for r in rows)
 
 

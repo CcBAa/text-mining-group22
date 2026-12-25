@@ -4,6 +4,7 @@ from scipy.sparse import csr_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from imdb import CONFIGS, VARIANTS
+from imdb_tests import interactions
 from pipeline import (NO_LIMIT, compare, count_matrix, holm, load_stopwords, make_splits, mark_negation, mcnemar,
                       nested_predict, preprocess, tfidf, tokenize)
 
@@ -83,3 +84,19 @@ def test_compare_reports_b_minus_a():
     correct = {"x": {m: np.array([True, False, False, False]) for m in ("NB", "SVM")},
                "y": {m: np.array([True, True, True, False]) for m in ("NB", "SVM")}}
     assert [r["diff_pp"] for r in compare(correct, [("x", "y")])] == [50.0, 50.0]
+
+
+def test_interaction_is_the_difference_between_two_effects():
+    rng = np.random.default_rng(2)
+    correct = {f"{name}-{n}": {m: rng.random(500) < 0.7 for m in ("NB", "SVM")}
+               for name in ("baseline", "stop", "not5", "not5_stop") for n in ("uni", "bi")}
+    rows = {(r["choices"], r["fixed"], r["model"]): r for r in interactions(correct)}
+
+    def effect(before, after):
+        return (correct[after]["NB"].mean() - correct[before]["NB"].mean()) * 100
+
+    marking = effect("stop-bi", "not5_stop-bi") - effect("stop-uni", "not5_stop-uni")
+    assert rows["marking x bigrams", "removal=1", "NB"]["interaction_pp"] == pytest.approx(marking, abs=6e-4)
+    removal = effect("not5-bi", "not5_stop-bi") - effect("not5-uni", "not5_stop-uni")
+    assert rows["removal x bigrams", "marking=1", "NB"]["interaction_pp"] == pytest.approx(removal, abs=6e-4)
+    assert len(rows) == 12 and all(0 <= r["p"] <= r["p_holm"] <= 1 for r in rows.values())

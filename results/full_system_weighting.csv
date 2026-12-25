@@ -1,0 +1,5 @@
+formula,model,cv,acc,diff_pp,only_A_correct,only_B_correct,p,p_holm
+term_frequency,NB,0.87447,0.87768,0.08,180,200,0.329725,0.65945
+term_frequency,SVM,0.89663,0.90288,-0.656,398,234,7.0425e-11,2.817e-10
+course_formula,NB,0.87344,0.87632,-0.056,171,157,0.472933,0.65945
+course_formula,SVM,0.90375,0.91164,0.22,204,259,0.012005,0.036015

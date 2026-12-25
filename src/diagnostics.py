@@ -2,6 +2,8 @@
 
 這裡會直接看測試集，只用來解釋結果，不用來選模型。要先跑 imdb.py。
 """
+from collections import Counter
+
 import numpy as np
 
 from imdb import load_predictions
@@ -48,6 +50,29 @@ def positive_share(train_tokens, y):
     return rows
 
 
+def marking_and_labels(train_tokens, y, least=100):
+    """標記之後，沒被否定的字是不是整體更偏正面？看所有出現在至少 least 則訓練影評的字。"""
+    share = {}
+    for label, limit in (("before", None), ("after", NO_LIMIT)):
+        seen, positive = Counter(), Counter()
+        for document, is_positive in zip(preprocess(train_tokens, stop="standard", limit=limit), y, strict=True):
+            words = set(document)
+            seen.update(words)
+            if is_positive:
+                positive.update(words)
+        share[label] = {w: (n, positive[w] / n) for w, n in seen.items()}
+    words = [w for w, (n, _) in share["before"].items() if n >= least]
+    marked = np.array([sum(t.startswith(MARK) for t in d) for d in preprocess(train_tokens, limit=NO_LIMIT)])
+    total = np.array([len(d) for d in preprocess(train_tokens)])
+    return {
+        "words": len(words),
+        "positive_share_rises": sum(share["after"][w][1] > share["before"][w][1] for w in words),
+        "positive_share_falls": sum(share["after"][w][1] < share["before"][w][1] for w in words),
+        "tokens_marked_in_positive_reviews": round(float(marked[y == 1].sum() / total[y == 1].sum()), 4),
+        "tokens_marked_in_negative_reviews": round(float(marked[y == 0].sum() / total[y == 0].sum()), 4),
+    }
+
+
 def changed_predictions(test_ids):
     saved = load_predictions()
     right = {c: {m: saved[c][m] == saved[c]["y"] for m in MODELS} for c in ("stop-uni", "not_stop-uni", "not5_stop-uni")}
@@ -69,6 +94,7 @@ def main():
     save_csv("diagnostic_same_parameters.csv", same_parameters(train_tokens, test_tokens, y_train, y_test))
     save_json("diagnostic_fold_gap.json", fold_gap(train_tokens, y_train, data["movie"]))
     save_csv("diagnostic_words.csv", positive_share(train_tokens, y_train))
+    save_json("diagnostic_marking_and_labels.json", marking_and_labels(train_tokens, y_train))
     save_json("diagnostic_changed_reviews.json", changed_predictions([r[0] for r in data["test"]]))
 
 

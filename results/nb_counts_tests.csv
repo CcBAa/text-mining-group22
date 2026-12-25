@@ -1,0 +1,6 @@
+A,B,diff_pp,only_A_correct,only_B_correct,p,p_holm
+baseline-uni,stop-uni,2.46,493,1108,1.76937e-54,8.84683e-54
+stop-uni,stop_keep_negation-uni,-0.436,429,320,7.72805e-05,0.000154561
+stop-uni,not_stop-uni,0.744,482,668,4.58156e-08,1.83262e-07
+baseline-bi,stop-bi,0.444,652,763,0.00343845,0.00343845
+baseline-bi,not5-bi,0.416,272,376,5.02858e-05,0.000150857

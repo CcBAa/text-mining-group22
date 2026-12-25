@@ -2,7 +2,7 @@
 import re
 import time
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import jieba
 from opencc import OpenCC
@@ -18,18 +18,33 @@ WORD = re.compile(r"[\u4e00-\u9fffa-z0-9]")
 
 POSTED_AT = re.compile(r"時間\s*\w{3} \w{3}\s+\d+ [\d:]+ \d{4}")
 TITLE_TAG = re.compile(r"[\[［【(（]\s*([^\]］】)）]*?雷[^\]］】)）]*)")
-NOT_WRITTEN_BY_AUTHOR = re.compile(r"\s*(>|:\s|※|◆|推 |→ |噓 )")
+TAG_IN_TITLE = re.compile(r"[\[［【(（][^\]］】)）]*雷[^\]］】)）]*[\]］】)）]")
+DIVIDER = re.compile(r"(?:^|\n)--[ \t]*(?=\n|$)")
+SIGNATURE_LINES = 6
+NOT_WRITTEN_BY_AUTHOR = re.compile(r"\s*(>|:\s|※|◆|推 |→ |噓 |Sent from )")
 LABEL_WORDS = re.compile(r"[超極普微小大半爆]*[好負壞]+\s*雷文?|[\[［【][^\]］】]{0,8}雷[^\]］】]{0,4}[\]］】]")
 GENERIC_TITLE_WORDS = re.compile(
     r"觀後感|心得|感想|影評|觀後|電影|微雷|有雷|推薦|好看|難看|不好看|值得|一部|真的|個人|小小|短評|劇情|結局|導演|"
     r"首映|試映|特映|關於|為什麼|我的|the|and|movie")
 
 
+def remove_ending(text):
+    """文章結尾是「--、簽名檔、--、※ 發信站」，沒有簽名檔就只有一個 --。簽名檔最多 6 行，更長的是作者自己畫的分隔線。"""
+    text = text.split("※ 發信站")[0]
+    lines = [line.span() for line in DIVIDER.finditer(text)]
+    if not lines:
+        return text
+    end = lines[-1][0]
+    if len(lines) > 1:
+        start, after = lines[-2]
+        if len(re.findall(r"\S.*", text[after:end])) <= SIGNATURE_LINES:
+            end = start
+    return text[:end]
+
+
 def clean_body(text):
     """去掉簽名檔、引文、推文、網址和標籤字眼，並接回 PTT 的硬換行。"""
-    text = text.split("※ 發信站")[0]
-    if "\n--" in text:
-        text = text[:text.rindex("\n--")]
+    text = remove_ending(text)
     text = "\n".join(line for line in text.split("\n") if not NOT_WRITTEN_BY_AUTHOR.match(line))
     text = re.sub(r"https?://\S+", "", text)
     text = re.sub(r"(?<=[\u4e00-\u9fff，、])\n(?=[\u4e00-\u9fff])", "", text)
@@ -77,32 +92,34 @@ def load_posts():
 
 
 def film_groups(posts):
-    """標題共用片名片段的文章歸為同一組。片段要集中在 200 天內出現，否則視為一般用語。"""
-    members = defaultdict(set)
-    for i, post in enumerate(posts):
-        title = re.sub(r"[\[［【(（][^\]］】)）]*雷[^\]］】)）]*[\]］】)）]", "", post["title"]).lower()
-        title = GENERIC_TITLE_WORDS.sub("|", title)
-        for run in re.findall(r"[\u4e00-\u9fff]{3,}", title):
-            for start in range(len(run) - 2):
-                members[run[start:start + 3]].add(i)
-        for word in re.findall(r"[a-z]{4,}", title) + re.findall(r"[《〈「『<【]([\u4e00-\u9fff]{2})[》〉」』>】]", title):
-            members[word].add(i)
+    """同一部電影的文章歸為同一組，回傳每篇的組別編號。
 
-    parent = list(range(len(posts)))
+    片名從標題找：獨立成一段的中文、四個字的片段、四個字母以上的英文字。用到的文章要集中在 200 天內
+    （不管頭尾各一成，五篇以上至少各一篇），否則視為一般用語。
+    每篇文章歸給標題裡最多人用的片名；如果一半以上的文章同時用到更常見的片名，就當成同一部，例如「鋼鐵英雄」和「超人」。
+    """
+    titles = [GENERIC_TITLE_WORDS.sub("|", TAG_IN_TITLE.sub("", post["title"]).lower()) for post in posts]
+    users, names = defaultdict(set), set()
+    for i, title in enumerate(titles):
+        for word in re.findall(r"[a-z]{4,}", title):
+            users[word].add(i)
+        for run in re.findall(r"[\u4e00-\u9fff]{2,}", title):
+            names |= {run} | {run[start:start + 4] for start in range(len(run) - 3)}
+    for name in names:
+        users[name] = {i for i, title in enumerate(titles) if name in title}
 
-    def root(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    for indices in members.values():
-        indices = sorted(indices)
-        times, trim = sorted(posts[i]["time"] for i in indices), len(indices) // 10
-        if times[-1 - trim] - times[trim] <= 200 * 86400:
-            for i in indices[1:]:
-                parent[root(i)] = root(indices[0])
-    return [root(i) for i in range(len(posts))]
+    films = defaultdict(list)
+    for name in sorted(users, key=lambda n: (-len(users[n]), -len(n), n)):
+        indices = sorted(users[name])
+        times, trim = sorted(posts[i]["time"] for i in indices), max(len(indices) // 10, len(indices) >= 5)
+        if len(indices) < 2 or times[-1 - trim] - times[trim] > 200 * 86400:
+            continue
+        shared = Counter(film for i in indices for film in dict.fromkeys(films[i])).most_common(1)
+        film = shared[0][0] if shared and shared[0][1] * 2 >= len(indices) else name
+        for i in indices:
+            films[i].append(film)
+    numbers = {}
+    return [numbers.setdefault(films[i][0] if films[i] else i, len(numbers)) for i in range(len(posts))]
 
 
 def load_stopwords():

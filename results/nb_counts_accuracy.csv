@@ -1,0 +1,8 @@
+config,param,cv,acc
+baseline-uni,30.0,0.81702,0.81984
+stop-uni,100.0,0.8397,0.84444
+stop_keep_negation-uni,30.0,0.8364,0.84008
+not_stop-uni,30.0,0.84801,0.85188
+baseline-bi,1.0,0.85635,0.85804
+stop-bi,10.0,0.85828,0.86248
+not5-bi,1.0,0.86158,0.8622

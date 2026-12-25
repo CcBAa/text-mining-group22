@@ -1,3 +1,3 @@
-model,param,acc_with_stopword_votes,acc_without_stopword_votes,turned_right,turned_wrong
-NB,1.0,0.83192,0.84172,320,565
-SVM,0.3,0.887,0.87716,798,552
+model,param,acc_with_stopword_votes,acc_without_stopword_votes,turned_right,turned_wrong,average_vote,acc_with_average_vote,only_votes_correct,only_average_correct,p
+NB,1.0,0.83192,0.84172,320,565,-0.119,0.83084,297,270,0.274865
+SVM,0.3,0.887,0.87716,798,552,0.091,0.88436,549,483,0.0429838

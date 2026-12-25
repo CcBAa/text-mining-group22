@@ -3,7 +3,7 @@ import pytest
 
 import chinese_data
 from chinese import balanced_sample
-from chinese_data import clean_body, film_groups, label_matches, preprocess
+from chinese_data import clean_body, film_groups, label_matches, preprocess, remove_ending
 
 DAY = 86400
 
@@ -14,8 +14,16 @@ def post(title, day, label=0, quarter=(2013, 1)):
 
 def test_clean_body_removes_everything_the_author_did_not_write():
     text = ("這部片真的不好\n看，[負雷] 我給它負雷\n> 引用別人的話\nhttps://example.com/a\n"
-            "結論\n--\n簽名檔\n※ 發信站: 批踢踢\n推 someone: 好雷推")
+            "結論\n--\n簽名檔第一行\n部落格 https://example.com/b\n--\n※ 發信站: 批踢踢\n推 someone: 好雷推")
     assert clean_body(text) == "這部片真的不好看， 我給它\n\n結論"
+
+
+@pytest.mark.parametrize("ending, expected", [
+    ("\n--\n※ 發信站: 批踢踢", ""), ("\n--\n簽名檔\n--\n※ 發信站: 批踢踢", ""),
+    ("\n--\n" + "第二段\n" * 7 + "--\n※ 發信站: 批踢踢", "\n--\n" + "第二段\n" * 6 + "第二段"),
+])
+def test_only_a_short_block_before_the_end_is_a_signature(ending, expected):
+    assert remove_ending("內文" + ending) == "內文" + expected
 
 
 @pytest.mark.parametrize("title, positive, expected", [
@@ -29,6 +37,18 @@ def test_label_must_come_from_the_title_tag(title, positive, expected):
 def test_film_groups_join_same_film_released_together():
     groups = film_groups([post("[好雷] 鋼鐵人3 很讚", 0), post("[負雷] 我看鋼鐵人3", 10), post("[好雷] 天台愛情", 12)])
     assert groups[0] == groups[1] != groups[2]
+
+
+def test_film_groups_find_two_character_names_and_second_names():
+    titles = ["[好雷] 天台", "[負雷] 拍得很美的天台", "[好雷] 超人：鋼鐵英雄", "[負雷] 超人 鋼鐵英雄", "[好雷] 鋼鐵英雄"]
+    groups = film_groups([post(title, day) for day, title in enumerate(titles)])
+    assert groups[0] == groups[1] != groups[2] == groups[3] == groups[4]
+
+
+def test_a_post_about_two_films_does_not_join_them():
+    titles = ["[好雷] 鋼鐵人"] * 3 + ["[負雷] 環太平洋"] * 2 + ["[好雷] 鋼鐵人 環太平洋"]
+    groups = film_groups([post(title, day) for day, title in enumerate(titles)])
+    assert groups == [0, 0, 0, 1, 1, 0]
 
 
 def test_film_groups_ignore_phrases_spread_over_years():
